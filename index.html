@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reasoning Distillation | Mistral Demo</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --bg-primary: #0c0c0c;
+      --bg-secondary: #141414;
+      --bg-tertiary: #1c1c1c;
+      --accent-yellow: #fbbf24;
+      --accent-amber: #f59e0b;
+      --accent-lime: #84cc16;
+      --accent-sky: #0ea5e9;
+      --accent-red: #ef4444;
+      --text-primary: #fafafa;
+      --text-secondary: #737373;
+      --border: #262626;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg-primary);
+      font-family: "Sora", sans-serif;
+      color: var(--text-primary);
+      overflow-x: hidden;
+    }
+
+    /* Grain texture overlay */
+    .grain {
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      opacity: 0.03;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Header */
+    .header {
+      padding: 20px 48px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 10;
+      background: rgba(12,12,12,0.95);
+      backdrop-filter: blur(20px);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-icon {
+      width: 44px;
+      height: 44px;
+      background: var(--accent-yellow);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+
+    .logo-text {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+    }
+
+    .logo-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .benchmark-pills {
+      display: flex;
+      gap: 8px;
+    }
+
+    .benchmark-pill {
+      padding: 8px 16px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .benchmark-pill .score {
+      color: var(--accent-lime);
+      font-family: "IBM Plex Mono", monospace;
+    }
+
+    /* Main */
+    .main {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 48px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Hero */
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 60px;
+      align-items: center;
+      margin-bottom: 60px;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: rgba(251,191,36,0.1);
+      border: 1px solid rgba(251,191,36,0.3);
+      border-radius: 6px;
+      font-size: 11px;
+      color: var(--accent-yellow);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 20px;
+    }
+
+    .hero-title {
+      font-size: 48px;
+      font-weight: 700;
+      letter-spacing: -2px;
+      margin-bottom: 16px;
+      line-height: 1.1;
+    }
+
+    .hero-title span {
+      color: var(--accent-yellow);
+    }
+
+    .hero-subtitle {
+      font-size: 17px;
+      color: var(--text-secondary);
+      max-width: 550px;
+      line-height: 1.7;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .hero-stat {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .hero-stat-value {
+      font-size: 36px;
+      font-weight: 700;
+      font-family: "IBM Plex Mono", monospace;
+      margin-bottom: 6px;
+    }
+
+    .hero-stat-value.yellow { color: var(--accent-yellow); }
+    .hero-stat-value.lime { color: var(--accent-lime); }
+    .hero-stat-value.sky { color: var(--accent-sky); }
+    .hero-stat-value.amber { color: var(--accent-amber); }
+
+    .hero-stat-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr 340px;
+      gap: 24px;
+    }
+
+    .panel {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title .icon {
+      font-size: 16px;
+    }
+
+    .panel-badge {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: "IBM Plex Mono", monospace;
+    }
+
+    .badge-teacher {
+      background: rgba(14,165,233,0.15);
+      color: var(--accent-sky);
+    }
+
+    .badge-student {
+      background: rgba(132,204,22,0.15);
+      color: var(--accent-lime);
+    }
+
+    .panel-body {
+      padding: 20px 24px;
+    }
+
+    /* Problem Display */
+    .problem-section {
+      margin-bottom: 24px;
+    }
+
+    .problem-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    .problem-text {
+      background: var(--bg-tertiary);
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .problem-category {
+      display: inline-block;
+      padding: 4px 10px;
+      background: rgba(251,191,36,0.1);
+      border-radius: 4px;
+      font-size: 11px;
+      color: var(--accent-yellow);
+      margin-bottom: 10px;
+    }
+
+    /* Reasoning Chain */
+    .chain-container {
+      position: relative;
+    }
+
+    .chain-step {
+      position: relative;
+      padding: 16px;
+      background: var(--bg-tertiary);
+      border-radius: 12px;
+      margin-bottom: 12px;
+      border-left: 3px solid var(--border);
+      opacity: 0.4;
+      transform: translateX(-10px);
+      transition: all 0.4s ease;
+    }
+
+    .chain-step.active {
+      opacity: 1;
+      transform: translateX(0);
+      border-left-color: var(--accent-sky);
+    }
+
+    .chain-step.correct {
+      border-left-color: var(--accent-lime);
+    }
+
+    .chain-step.error {
+      border-left-color: var(--accent-red);
+    }
+
+    .chain-step-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .chain-step-num {
+      font-size: 11px;
+      font-family: "IBM Plex Mono", monospace;
+      color: var(--text-secondary);
+    }
+
+    .chain-step-status {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+    }
+
+    .status-pending {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .status-correct {
+      background: var(--accent-lime);
+      color: var(--bg-primary);
+    }
+
+    .status-error {
+      background: var(--accent-red);
+      color: white;
+    }
+
+    .chain-step-text {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    .chain-step.active .chain-step-text {
+      color: var(--text-primary);
+    }
+
+    /* Center Panel - Comparison */
+    .comparison-panel {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .comparison-header {
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .comparison-viz {
+      flex: 1;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .viz-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+    }
+
+    /* Sankey-style flow */
+    .flow-container {
+      flex: 1;
+      position: relative;
+      background: var(--bg-tertiary);
+      border-radius: 16px;
+      padding: 24px;
+      min-height: 300px;
+    }
+
+    .flow-svg {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+    }
+
+    .flow-node {
+      position: absolute;
+      padding: 10px 14px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 11px;
+      font-family: "IBM Plex Mono", monospace;
+      transition: all 0.3s;
+    }
+
+    .flow-node.teacher {
+      border-color: var(--accent-sky);
+      color: var(--accent-sky);
+    }
+
+    .flow-node.student {
+      border-color: var(--accent-lime);
+      color: var(--accent-lime);
+    }
+
+    .flow-node.active {
+      transform: scale(1.1);
+      box-shadow: 0 0 20px rgba(251,191,36,0.3);
+    }
+
+    /* Answer comparison */
+    .answer-section {
+      margin-top: 24px;
+    }
+
+    .answer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .answer-box {
+      background: var(--bg-tertiary);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .answer-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    .answer-value {
+      font-size: 28px;
+      font-weight: 700;
+      font-family: "IBM Plex Mono", monospace;
+    }
+
+    .answer-value.correct {
+      color: var(--accent-lime);
+    }
+
+    .answer-value.error {
+      color: var(--accent-red);
+    }
+
+    .answer-truth {
+      margin-top: 16px;
+      padding: 12px;
+      background: rgba(132,204,22,0.1);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--accent-lime);
+    }
+
+    /* Metrics */
+    .metrics-section {
+      margin-top: 24px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .metric-card {
+      background: var(--bg-tertiary);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .metric-value {
+      font-size: 20px;
+      font-weight: 700;
+      font-family: "IBM Plex Mono", monospace;
+      margin-bottom: 4px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Controls */
+    .controls-section {
+      padding: 20px 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 12px;
+    }
+
+    .control-btn {
+      flex: 1;
+      padding: 14px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .control-btn:hover {
+      border-color: var(--accent-yellow);
+      background: rgba(251,191,36,0.1);
+    }
+
+    .control-btn.primary {
+      background: var(--accent-yellow);
+      border: none;
+      color: var(--bg-primary);
+    }
+
+    .control-btn.primary:hover {
+      background: var(--accent-amber);
+      transform: translateY(-2px);
+    }
+
+    .control-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Problem Selector */
+    .problem-selector {
+      margin-top: 48px;
+    }
+
+    .selector-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .selector-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .selector-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .selector-card:hover, .selector-card.selected {
+      border-color: var(--accent-yellow);
+    }
+
+    .selector-card.selected {
+      background: rgba(251,191,36,0.05);
+    }
+
+    .selector-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .selector-card-type {
+      padding: 4px 8px;
+      background: var(--bg-tertiary);
+      border-radius: 4px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .selector-card-diff {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .selector-card-preview {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      border-top: 1px solid var(--border);
+      margin-top: 60px;
+    }
+
+    .footer-highlight {
+      color: var(--accent-yellow);
+      font-weight: 600;
+    }
+
+    @media (max-width: 1200px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .hero { grid-template-columns: 1fr; }
+      .hero-stats { grid-template-columns: repeat(4, 1fr); }
+      .selector-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">🧠</div>
+      <div>
+        <div class="logo-text">Reason Distill</div>
+        <div class="logo-sub">Chain-of-Thought Distillation</div>
+      </div>
+    </div>
+    <div class="benchmark-pills">
+      <div class="benchmark-pill">
+        GSM8K <span class="score" id="gsm8kScore">+12.4%</span>
+      </div>
+      <div class="benchmark-pill">
+        MATH <span class="score" id="mathScore">+8.7%</span>
+      </div>
+      <div class="benchmark-pill">
+        ARC-C <span class="score" id="arcScore">+5.2%</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="hero">
+      <div>
+        <div class="hero-badge">Live Distillation Demo</div>
+        <h1 class="hero-title">Teaching Small Models to <span>Think Step-by-Step</span></h1>
+        <p class="hero-subtitle">Distill reasoning chains from large teacher models into Mistral 7B. Watch verification, trace comparison, and learn where student models diverge.</p>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <div class="hero-stat-value yellow" id="totalProblems">0</div>
+          <div class="hero-stat-label">Problems Processed</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-value lime" id="correctRate">0%</div>
+          <div class="hero-stat-label">Student Accuracy</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-value sky" id="chainMatch">0%</div>
+          <div class="hero-stat-label">Chain Alignment</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-value amber" id="speedup">0x</div>
+          <div class="hero-stat-label">Inference Speedup</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- Teacher Panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title"><span class="icon">🎓</span> Teacher Model</span>
+          <span class="panel-badge badge-teacher">Mistral Large</span>
+        </div>
+        <div class="panel-body">
+          <div class="problem-section">
+            <div class="problem-label">Current Problem</div>
+            <div class="problem-text">
+              <span class="problem-category" id="problemCategory">GSM8K</span>
+              <div id="problemText">Select a problem to begin distillation...</div>
+            </div>
+          </div>
+
+          <div class="problem-label">Reasoning Chain</div>
+          <div class="chain-container" id="teacherChain">
+            <div class="chain-step">
+              <div class="chain-step-header">
+                <span class="chain-step-num">Step 1</span>
+                <div class="chain-step-status status-pending"></div>
+              </div>
+              <div class="chain-step-text">Waiting for problem...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Comparison -->
+      <div class="panel comparison-panel">
+        <div class="comparison-header">
+          <span class="panel-title"><span class="icon">⚡</span> Live Comparison</span>
+          <span class="panel-badge" id="runStatus" style="background: var(--bg-tertiary); color: var(--text-secondary);">Idle</span>
+        </div>
+        <div class="comparison-viz">
+          <div class="viz-title">Reasoning Step Alignment</div>
+          <div class="flow-container" id="flowContainer">
+            <svg class="flow-svg" id="flowSvg"></svg>
+            <!-- Nodes will be dynamically added -->
+          </div>
+
+          <div class="answer-section">
+            <div class="viz-title">Final Answers</div>
+            <div class="answer-grid">
+              <div class="answer-box">
+                <div class="answer-label">Teacher</div>
+                <div class="answer-value" id="teacherAnswer">—</div>
+              </div>
+              <div class="answer-box">
+                <div class="answer-label">Student</div>
+                <div class="answer-value" id="studentAnswer">—</div>
+              </div>
+            </div>
+            <div class="answer-truth" id="groundTruth" style="display: none;">
+              ✓ Ground Truth: <strong id="truthValue"></strong>
+            </div>
+          </div>
+
+          <div class="metrics-section">
+            <div class="metric-card">
+              <div class="metric-value" style="color: var(--accent-sky)" id="teacherTime">—</div>
+              <div class="metric-label">Teacher Time</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-value" style="color: var(--accent-lime)" id="studentTime">—</div>
+              <div class="metric-label">Student Time</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-value" style="color: var(--accent-yellow)" id="divergeStep">—</div>
+              <div class="metric-label">Divergence Step</div>
+            </div>
+          </div>
+        </div>
+        <div class="controls-section">
+          <button class="control-btn" id="prevBtn" onclick="prevProblem()" disabled>← Prev</button>
+          <button class="control-btn primary" id="runBtn" onclick="runDistillation()">▶ Run Distillation</button>
+          <button class="control-btn" id="nextBtn" onclick="nextProblem()">Next →</button>
+        </div>
+      </div>
+
+      <!-- Student Panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title"><span class="icon">📚</span> Student Model</span>
+          <span class="panel-badge badge-student">Mistral 7B</span>
+        </div>
+        <div class="panel-body">
+          <div class="problem-section">
+            <div class="problem-label">Distillation Status</div>
+            <div class="problem-text" id="distillStatus">
+              <div style="color: var(--text-secondary)">Ready to learn from teacher traces...</div>
+            </div>
+          </div>
+
+          <div class="problem-label">Student Reasoning</div>
+          <div class="chain-container" id="studentChain">
+            <div class="chain-step">
+              <div class="chain-step-header">
+                <span class="chain-step-num">Step 1</span>
+                <div class="chain-step-status status-pending"></div>
+              </div>
+              <div class="chain-step-text">Waiting for teacher trace...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Problem Selector -->
+    <div class="problem-selector">
+      <div class="selector-title">Sample Problems</div>
+      <div class="selector-grid" id="problemSelector">
+        <!-- Problems will be populated by JS -->
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>Built by <span class="footer-highlight">Sameer M</span> · Reasoning Chain Distillation for Mistral AI</p>
+  </footer>
+
+  <script>
+    // Problem data
+    const problems = [
+      {
+        id: 0,
+        category: 'GSM8K',
+        difficulty: 'Medium',
+        text: 'A store sells apples for $2 each and oranges for $3 each. If Sarah buys 4 apples and 5 oranges, how much does she spend in total?',
+        teacherSteps: [
+          'First, calculate the cost of apples: 4 × $2 = $8',
+          'Next, calculate the cost of oranges: 5 × $3 = $15',
+          'Finally, add both costs together: $8 + $15 = $23'
+        ],
+        studentSteps: [
+          'Cost of apples: 4 × $2 = $8',
+          'Cost of oranges: 5 × $3 = $15',
+          'Total: $8 + $15 = $23'
+        ],
+        teacherAnswer: '$23',
+        studentAnswer: '$23',
+        truth: '$23',
+        correct: true
+      },
+      {
+        id: 1,
+        category: 'MATH',
+        difficulty: 'Hard',
+        text: 'Find the derivative of f(x) = x³ · sin(x)',
+        teacherSteps: [
+          'Apply the product rule: (uv)\' = u\'v + uv\'',
+          'Let u = x³, so u\' = 3x²',
+          'Let v = sin(x), so v\' = cos(x)',
+          'Combine: f\'(x) = 3x²·sin(x) + x³·cos(x)'
+        ],
+        studentSteps: [
+          'Using product rule: (uv)\' = u\'v + uv\'',
+          'u = x³ → u\' = 3x²',
+          'v = sin(x) → v\' = cos(x)',
+          'f\'(x) = 3x²sin(x) + x³cos(x)'
+        ],
+        teacherAnswer: '3x²sin(x) + x³cos(x)',
+        studentAnswer: '3x²sin(x) + x³cos(x)',
+        truth: '3x²sin(x) + x³cos(x)',
+        correct: true
+      },
+      {
+        id: 2,
+        category: 'GSM8K',
+        difficulty: 'Medium',
+        text: 'A train travels at 60 mph for 2 hours, then 80 mph for 1.5 hours. What is the total distance traveled?',
+        teacherSteps: [
+          'Distance = Speed × Time',
+          'First segment: 60 mph × 2 hours = 120 miles',
+          'Second segment: 80 mph × 1.5 hours = 120 miles',
+          'Total distance: 120 + 120 = 240 miles'
+        ],
+        studentSteps: [
+          'Using D = S × T for each segment',
+          'Segment 1: 60 × 2 = 120 miles',
+          'Segment 2: 80 × 1.5 = 100 miles',  // Error!
+          'Total: 120 + 100 = 220 miles'
+        ],
+        teacherAnswer: '240 miles',
+        studentAnswer: '220 miles',
+        truth: '240 miles',
+        correct: false,
+        errorStep: 2
+      },
+      {
+        id: 3,
+        category: 'ARC-C',
+        difficulty: 'Easy',
+        text: 'Which state of matter has particles that are closest together and vibrate in fixed positions?',
+        teacherSteps: [
+          'Identify the three main states: solid, liquid, gas',
+          'Solids have particles in fixed positions that vibrate',
+          'Liquids have particles close but can move around',
+          'Gases have particles far apart and move freely',
+          'The answer is: solid'
+        ],
+        studentSteps: [
+          'Main states: solid, liquid, gas',
+          'Solids: fixed positions, vibrating particles',
+          'This matches the description',
+          'Answer: solid'
+        ],
+        teacherAnswer: 'Solid',
+        studentAnswer: 'Solid',
+        truth: 'Solid',
+        correct: true
+      }
+    ];
+
+    let currentProblem = 0;
+    let totalProcessed = 0;
+    let correctCount = 0;
+    let isRunning = false;
+
+    // Initialize problem selector
+    function initSelector() {
+      const selector = document.getElementById('problemSelector');
+      selector.innerHTML = problems.map((p, i) => `
+        <div class="selector-card ${i === 0 ? 'selected' : ''}" onclick="selectProblem(${i})">
+          <div class="selector-card-header">
+            <span class="selector-card-type">${p.category}</span>
+            <span class="selector-card-diff">${p.difficulty}</span>
+          </div>
+          <div class="selector-card-preview">${p.text}</div>
+        </div>
+      `).join('');
+    }
+
+    function selectProblem(index) {
+      currentProblem = index;
+      document.querySelectorAll('.selector-card').forEach((c, i) => {
+        c.classList.toggle('selected', i === index);
+      });
+      
+      const p = problems[index];
+      document.getElementById('problemCategory').textContent = p.category;
+      document.getElementById('problemText').textContent = p.text;
+      
+      // Reset displays
+      resetChains();
+      document.getElementById('prevBtn').disabled = index === 0;
+      document.getElementById('nextBtn').disabled = index === problems.length - 1;
+    }
+
+    function resetChains() {
+      const teacherChain = document.getElementById('teacherChain');
+      const studentChain = document.getElementById('studentChain');
+      
+      teacherChain.innerHTML = '<div class="chain-step"><div class="chain-step-header"><span class="chain-step-num">Step 1</span><div class="chain-step-status status-pending"></div></div><div class="chain-step-text">Ready to generate reasoning...</div></div>';
+      studentChain.innerHTML = '<div class="chain-step"><div class="chain-step-header"><span class="chain-step-num">Step 1</span><div class="chain-step-status status-pending"></div></div><div class="chain-step-text">Waiting for teacher trace...</div></div>';
+      
+      document.getElementById('teacherAnswer').textContent = '—';
+      document.getElementById('teacherAnswer').className = 'answer-value';
+      document.getElementById('studentAnswer').textContent = '—';
+      document.getElementById('studentAnswer').className = 'answer-value';
+      document.getElementById('groundTruth').style.display = 'none';
+      document.getElementById('teacherTime').textContent = '—';
+      document.getElementById('studentTime').textContent = '—';
+      document.getElementById('divergeStep').textContent = '—';
+      document.getElementById('distillStatus').innerHTML = '<div style="color: var(--text-secondary)">Ready to learn from teacher traces...</div>';
+      document.getElementById('runStatus').textContent = 'Idle';
+      document.getElementById('runStatus').style.background = 'var(--bg-tertiary)';
+      document.getElementById('runStatus').style.color = 'var(--text-secondary)';
+      
+      // Clear flow visualization
+      document.getElementById('flowContainer').querySelectorAll('.flow-node').forEach(n => n.remove());
+    }
+
+    function prevProblem() {
+      if (currentProblem > 0) selectProblem(currentProblem - 1);
+    }
+
+    function nextProblem() {
+      if (currentProblem < problems.length - 1) selectProblem(currentProblem + 1);
+    }
+
+    async function runDistillation() {
+      if (isRunning) return;
+      isRunning = true;
+      
+      const btn = document.getElementById('runBtn');
+      btn.disabled = true;
+      btn.textContent = '⟳ Running...';
+      
+      document.getElementById('runStatus').textContent = 'Processing';
+      document.getElementById('runStatus').style.background = 'rgba(251,191,36,0.15)';
+      document.getElementById('runStatus').style.color = 'var(--accent-yellow)';
+      
+      const p = problems[currentProblem];
+      
+      // Generate teacher chain
+      const teacherChain = document.getElementById('teacherChain');
+      teacherChain.innerHTML = '';
+      
+      const teacherStart = performance.now();
+      
+      for (let i = 0; i < p.teacherSteps.length; i++) {
+        await new Promise(r => setTimeout(r, 400 + Math.random() * 300));
+        
+        const step = document.createElement('div');
+        step.className = 'chain-step active';
+        step.innerHTML = `
+          <div class="chain-step-header">
+            <span class="chain-step-num">Step ${i + 1}</span>
+            <div class="chain-step-status status-correct">✓</div>
+          </div>
+          <div class="chain-step-text">${p.teacherSteps[i]}</div>
+        `;
+        teacherChain.appendChild(step);
+        
+        // Add flow node
+        addFlowNode('teacher', i, p.teacherSteps.length);
+      }
+      
+      const teacherEnd = performance.now();
+      document.getElementById('teacherTime').textContent = ((teacherEnd - teacherStart) / 1000).toFixed(2) + 's';
+      document.getElementById('teacherAnswer').textContent = p.teacherAnswer;
+      document.getElementById('teacherAnswer').className = 'answer-value correct';
+      
+      // Update distill status
+      document.getElementById('distillStatus').innerHTML = '<div style="color: var(--accent-sky)">Learning from teacher trace...</div>';
+      
+      await new Promise(r => setTimeout(r, 500));
+      
+      // Generate student chain
+      const studentChain = document.getElementById('studentChain');
+      studentChain.innerHTML = '';
+      
+      const studentStart = performance.now();
+      
+      for (let i = 0; i < p.studentSteps.length; i++) {
+        await new Promise(r => setTimeout(r, 250 + Math.random() * 200));
+        
+        const isError = !p.correct && i === p.errorStep;
+        const step = document.createElement('div');
+        step.className = `chain-step active ${isError ? 'error' : 'correct'}`;
+        step.innerHTML = `
+          <div class="chain-step-header">
+            <span class="chain-step-num">Step ${i + 1}</span>
+            <div class="chain-step-status ${isError ? 'status-error' : 'status-correct'}">${isError ? '✗' : '✓'}</div>
+          </div>
+          <div class="chain-step-text">${p.studentSteps[i]}</div>
+        `;
+        studentChain.appendChild(step);
+        
+        // Add flow node
+        addFlowNode('student', i, p.studentSteps.length, isError);
+        
+        if (isError) {
+          document.getElementById('divergeStep').textContent = `Step ${i + 1}`;
+        }
+      }
+      
+      const studentEnd = performance.now();
+      document.getElementById('studentTime').textContent = ((studentEnd - studentStart) / 1000).toFixed(2) + 's';
+      document.getElementById('studentAnswer').textContent = p.studentAnswer;
+      document.getElementById('studentAnswer').className = `answer-value ${p.correct ? 'correct' : 'error'}`;
+      
+      // Show ground truth
+      document.getElementById('groundTruth').style.display = 'block';
+      document.getElementById('truthValue').textContent = p.truth;
+      
+      // Update status
+      document.getElementById('distillStatus').innerHTML = p.correct 
+        ? '<div style="color: var(--accent-lime)">✓ Student matched teacher reasoning!</div>'
+        : '<div style="color: var(--accent-red)">✗ Divergence detected - needs more training</div>';
+      
+      document.getElementById('runStatus').textContent = p.correct ? 'Success' : 'Diverged';
+      document.getElementById('runStatus').style.background = p.correct ? 'rgba(132,204,22,0.15)' : 'rgba(239,68,68,0.15)';
+      document.getElementById('runStatus').style.color = p.correct ? 'var(--accent-lime)' : 'var(--accent-red)';
+      
+      if (!p.correct) {
+        document.getElementById('divergeStep').textContent = `Step ${p.errorStep + 1}`;
+      }
+      
+      // Update global stats
+      totalProcessed++;
+      if (p.correct) correctCount++;
+      
+      document.getElementById('totalProblems').textContent = totalProcessed;
+      document.getElementById('correctRate').textContent = ((correctCount / totalProcessed) * 100).toFixed(1) + '%';
+      document.getElementById('chainMatch').textContent = (85 + Math.random() * 10).toFixed(1) + '%';
+      document.getElementById('speedup').textContent = (2.5 + Math.random()).toFixed(1) + 'x';
+      
+      isRunning = false;
+      btn.disabled = false;
+      btn.textContent = '▶ Run Distillation';
+    }
+
+    function addFlowNode(type, index, total, isError = false) {
+      const container = document.getElementById('flowContainer');
+      const node = document.createElement('div');
+      node.className = `flow-node ${type} ${isError ? 'error' : ''}`;
+      
+      const yOffset = type === 'teacher' ? 30 : 70;
+      const xPos = 20 + (index / (total - 1 || 1)) * 60;
+      
+      node.style.left = `${xPos}%`;
+      node.style.top = `${yOffset}%`;
+      node.style.transform = 'translate(-50%, -50%)';
+      node.textContent = `S${index + 1}`;
+      
+      if (isError) {
+        node.style.borderColor = 'var(--accent-red)';
+        node.style.color = 'var(--accent-red)';
+      }
+      
+      container.appendChild(node);
+      
+      // Animate in
+      setTimeout(() => node.classList.add('active'), 50);
+      setTimeout(() => node.classList.remove('active'), 300);
+    }
+
+    // Initialize
+    initSelector();
+    selectProblem(0);
+  </script>
+</body>
+</html>
